@@ -6,6 +6,12 @@ classDiagram
         Deleted
     }
 
+    class PolicyEffect {
+        <<enumeration>>
+        Allow
+        Deny
+    }
+
     class User {
         +Guid Id
         +string ExternalId
@@ -33,10 +39,28 @@ classDiagram
         +DateTimeOffset CreatedAt
     }
 
+    class Action {
+        +Guid Id
+        +string Name
+        +string Description
+    }
+
+    class Permission {
+        +Guid Id
+        +Guid ResourceId
+        +Guid ActionId
+    }
+
     class Role {
         +Guid Id
         +string Name
-        +List~string~ Permissions
+    }
+
+    class RolePermission {
+        +Guid RoleId
+        +Guid PermissionId
+        +PolicyEffect Effect
+        +string? ResourceScope
     }
 
     class RoleAssignment {
@@ -60,10 +84,14 @@ classDiagram
     }
 
     Group --> GroupStatus
+    RolePermission --> PolicyEffect
     User "1" --> "*" GroupMembership
     Group "1" --> "*" GroupMembership
     Group "1" --> "*" GroupEdge : child
     Group "1" --> "*" GroupEdge : parent
     Group "1" --> "*" RoleAssignment
     Role "1" --> "*" RoleAssignment
+    Role "1" --> "*" RolePermission
+    Permission "1" --> "*" RolePermission
+    Action "1" --> "*" Permission
     GraphSnapshot ..> AccessDecision : evaluated at version

@@ -1,9 +1,9 @@
-namespace AuthGraph
+namespace AuthGraph.Models
 {
     public sealed class Action
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        public string Name { get; set; } = String.Empty;
-        public string Description { get; set; } = String.Empty;
+        public String Name { get; set; } = String.Empty;
+        public String Description { get; set; } = String.Empty;
     }
 }

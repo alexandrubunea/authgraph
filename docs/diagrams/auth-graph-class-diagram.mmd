@@ -1,0 +1,69 @@
+classDiagram
+    class GroupStatus {
+        <<enumeration>>
+        Active
+        Disabled
+        Deleted
+    }
+
+    class User {
+        +Guid Id
+        +string ExternalId
+        +DateTimeOffset CreatedAt
+    }
+
+    class Group {
+        +Guid Id
+        +string Name
+        +GroupStatus Status
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
+    }
+
+    class GroupEdge {
+        +Guid ChildGroupId
+        +Guid ParentGroupId
+        +DateTimeOffset CreatedAt
+    }
+
+    class GroupMembership {
+        +Guid UserId
+        +Guid GroupId
+        +DateTimeOffset CreatedAt
+    }
+
+    class Role {
+        +Guid Id
+        +string Name
+        +List~string~ Permissions
+    }
+
+    class RoleAssignment {
+        +Guid Id
+        +Guid GroupId
+        +Guid RoleId
+        +string ResourceScope
+    }
+
+    class GraphSnapshot {
+        +long Version
+        +DateTimeOffset LoadedAt
+    }
+
+    class AccessDecision {
+        +bool Allowed
+        +long GraphVersion
+        +string? MatchedRule
+        +string? DenyReason
+        +List~string~ Explanation
+    }
+
+    Group --> GroupStatus
+    User "1" --> "*" GroupMembership
+    Group "1" --> "*" GroupMembership
+    Group "1" --> "*" GroupEdge : child
+    Group "1" --> "*" GroupEdge : parent
+    Group "1" --> "*" RoleAssignment
+    Role "1" --> "*" RoleAssignment
+    GraphSnapshot ..> AccessDecision : evaluated at version

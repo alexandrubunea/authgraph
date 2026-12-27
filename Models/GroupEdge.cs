@@ -1,10 +1,12 @@
-namespace AuthGraph.Models
+namespace AuthGraph.Models;
+
+using AuthGraph.Interfaces;
+
+public sealed class GroupEdge : IAuditableEntity
 {
-    public sealed class GroupEdge
-    {
-        public Guid Id { get; init; } = Guid.NewGuid();
-        public required Guid ChildGroupId { get; init; }
-        public required Guid ParentGroupId { get; init; }
-        public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
-    }
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ChildGroupId { get; init; }
+    public required Guid ParentGroupId { get; init; }
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

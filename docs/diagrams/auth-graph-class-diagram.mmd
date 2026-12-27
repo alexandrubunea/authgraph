@@ -12,15 +12,28 @@ classDiagram
         Deny
     }
 
+    class IAuditableEntity {
+        <<interface>>
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class ISoftDeletable {
+        <<interface>>
+        +DateTimeOffset? DeletedAt
+    }
+
     class User {
         +Guid Id
-        +string ExternalId
+        +String ExternalId
         +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
     }
 
     class Group {
         +Guid Id
-        +string Name
+        +String Name
         +GroupStatus Status
         +DateTimeOffset CreatedAt
         +DateTimeOffset UpdatedAt
@@ -31,43 +44,56 @@ classDiagram
         +Guid ChildGroupId
         +Guid ParentGroupId
         +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
     }
 
     class GroupMembership {
         +Guid UserId
         +Guid GroupId
         +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
     }
 
     class Action {
         +Guid Id
-        +string Name
-        +string Description
+        +String Name
+        +String Description
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
     }
 
     class Permission {
         +Guid Id
         +Guid ResourceId
         +Guid ActionId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
     }
 
     class Role {
         +Guid Id
-        +string Name
+        +String Name
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
     }
 
     class RolePermission {
         +Guid RoleId
         +Guid PermissionId
         +PolicyEffect Effect
-        +string? ResourceScope
+        +String? ResourceScope
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
     }
 
     class RoleAssignment {
         +Guid Id
         +Guid GroupId
         +Guid RoleId
-        +string ResourceScope
+        +String ResourceScope
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
     }
 
     class GraphSnapshot {
@@ -78,10 +104,24 @@ classDiagram
     class AccessDecision {
         +bool Allowed
         +long GraphVersion
-        +string? MatchedRule
-        +string? DenyReason
-        +List~string~ Explanation
+        +String? MatchedRule
+        +String? DenyReason
+        +List~String~ Explanation
     }
+
+    IAuditableEntity <|.. User
+    IAuditableEntity <|.. Group
+    IAuditableEntity <|.. GroupEdge
+    IAuditableEntity <|.. GroupMembership
+    IAuditableEntity <|.. Action
+    IAuditableEntity <|.. Permission
+    IAuditableEntity <|.. Role
+    IAuditableEntity <|.. RolePermission
+    IAuditableEntity <|.. RoleAssignment
+
+    ISoftDeletable <|.. User
+    ISoftDeletable <|.. Group
+    ISoftDeletable <|.. Role
 
     Group --> GroupStatus
     RolePermission --> PolicyEffect

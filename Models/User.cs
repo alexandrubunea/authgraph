@@ -1,9 +1,12 @@
-namespace AuthGraph.Models
+namespace AuthGraph.Models;
+
+using AuthGraph.Interfaces;
+
+public sealed class User : IAuditableEntity, ISoftDeletable
 {
-    public sealed class User
-    {
-        public Guid Id { get; init; } = Guid.NewGuid();
-        public String ExternalId { get; set; } = String.Empty;
-        public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
-    }
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public String ExternalId { get; set; } = String.Empty;
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? DeletedAt { get; set; }
 }

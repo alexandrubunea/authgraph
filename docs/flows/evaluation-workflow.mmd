@@ -1,0 +1,9 @@
+flowchart TD
+    User --> Group
+    Group -->|"DFS/BFS (mark visited / detect cycle)"| Group
+    Group --> Roles
+    Roles --> Permissions
+    Permissions --> Match{"Matches Action & Resource Scope?"}
+    ResourceScope["Resource (from request)"] -.-> Match
+    Match -->|Yes| AccessGranted["Access Granted + Explanation"]
+    Match -->|No| AccessDenied["Access Denied (403) + Reason"]

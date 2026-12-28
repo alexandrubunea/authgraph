@@ -1,8 +1,8 @@
-namespace AuthGraph.Models;
-
 using AuthGraph.Interfaces;
 
-public sealed class User : IAuditableEntity, ISoftDeletable
+namespace AuthGraph.Models;
+
+public sealed class Identity : IAuditableEntity, ISoftDeletable
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public String ExternalId { get; set; } = String.Empty;

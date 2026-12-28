@@ -1,6 +1,6 @@
-namespace AuthGraph.Models;
-
 using AuthGraph.Interfaces;
+
+namespace AuthGraph.Models;
 
 public sealed class Permission : IAuditableEntity
 {

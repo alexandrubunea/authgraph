@@ -1,7 +1,7 @@
-namespace AuthGraph.Models;
-
 using AuthGraph.Enums;
 using AuthGraph.Interfaces;
+
+namespace AuthGraph.Models;
 
 public sealed class Group : IAuditableEntity, ISoftDeletable
 {

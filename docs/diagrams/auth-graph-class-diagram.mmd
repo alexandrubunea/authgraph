@@ -12,6 +12,15 @@ classDiagram
         Deny
     }
 
+    class ResourceType {
+        <<enumeration>>
+        Undefined
+        Service
+        Document
+        Directory
+        Project
+    }
+
     class IAuditableEntity {
         <<interface>>
         +DateTimeOffset CreatedAt
@@ -23,9 +32,20 @@ classDiagram
         +DateTimeOffset? DeletedAt
     }
 
-    class User {
+    class Identity {
         +Guid Id
         +String ExternalId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
+    }
+
+    class Resource {
+        +Guid Id
+        +Guid? OwnerIdentityId
+        +String FriendlyId
+        +String Name
+        +ResourceType ResourceType
         +DateTimeOffset CreatedAt
         +DateTimeOffset UpdatedAt
         +DateTimeOffset? DeletedAt
@@ -48,7 +68,7 @@ classDiagram
     }
 
     class GroupMembership {
-        +Guid UserId
+        +Guid IdentityId
         +Guid GroupId
         +DateTimeOffset CreatedAt
         +DateTimeOffset UpdatedAt
@@ -109,7 +129,8 @@ classDiagram
         +List~String~ Explanation
     }
 
-    IAuditableEntity <|.. User
+    IAuditableEntity <|.. Identity
+    IAuditableEntity <|.. Resource
     IAuditableEntity <|.. Group
     IAuditableEntity <|.. GroupEdge
     IAuditableEntity <|.. GroupMembership
@@ -119,19 +140,23 @@ classDiagram
     IAuditableEntity <|.. RolePermission
     IAuditableEntity <|.. RoleAssignment
 
-    ISoftDeletable <|.. User
+    ISoftDeletable <|.. Identity
+    ISoftDeletable <|.. Resource
     ISoftDeletable <|.. Group
     ISoftDeletable <|.. Role
 
     Group --> GroupStatus
+    Resource --> ResourceType
     RolePermission --> PolicyEffect
-    User "1" --> "*" GroupMembership
+    Identity "1" --> "*" GroupMembership
     Group "1" --> "*" GroupMembership
+    Identity "0..1" --> "*" Resource : owns
     Group "1" --> "*" GroupEdge : child
     Group "1" --> "*" GroupEdge : parent
     Group "1" --> "*" RoleAssignment
     Role "1" --> "*" RoleAssignment
     Role "1" --> "*" RolePermission
     Permission "1" --> "*" RolePermission
+    Resource "1" --> "*" Permission
     Action "1" --> "*" Permission
     GraphSnapshot ..> AccessDecision : evaluated at version

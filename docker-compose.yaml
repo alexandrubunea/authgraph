@@ -22,7 +22,27 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-
+  migrator:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /src
+    volumes:
+      - .:/src
+      - nuget_cache:/root/.nuget/packages
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__AuthGraph: "Host=db;Port=5432;Database=authgraph;Username=postgres;Password=postgres"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    command: >
+      sh -c "mkdir /tmp/build &&
+      cp -r /src/. /tmp/build &&
+      cd /tmp/build &&
+      rm -rf bin obj &&
+      dotnet restore authgraph.csproj &&
+      dotnet tool install dotnet-ef --tool-path /tmp/ef --version '10.*' &&
+      /tmp/ef/dotnet-ef database update --project authgraph.csproj"
+    restart: "no"
   api:
     build:
       context: .
@@ -35,6 +55,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
 
 volumes:
   db_data:
+  nuget_cache:

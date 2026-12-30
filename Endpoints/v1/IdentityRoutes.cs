@@ -10,6 +10,18 @@ public static class IdentityEndpoints
 {
     public static RouteGroupBuilder MapIdentityEndpoints(this RouteGroupBuilder app)
     {
+        // LIST ALL IDENTITIES 
+        app.MapGet("/", async (AuthGraphDbContext dbContext, CancellationToken ct = default) =>
+        {
+            var identities = await dbContext.Identities
+                .AsNoTracking()
+                .OrderBy(x => x.CreatedAt)
+                .ToListAsync();
+            
+            return Results.Ok(identities);
+        });
+
+        // CREATE IDENTITY ROUTE
         app.MapPost("/", async (CreateIdentityRequest request, AuthGraphDbContext dbContext, CancellationToken ct = default) =>
         {
             if(!IdentityValidator.TryNormalizeExternalId(request.ExternalId, out string normalizedExternalId))

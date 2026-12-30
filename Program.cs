@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using AuthGraph.Infrastructure;
+using AuthGraph.Endpoints.V1;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +10,12 @@ var connectionString = builder.Configuration.GetConnectionString("AuthGraph")
 
 builder.Services.AddDbContext<AuthGraphDbContext>(options => options.UseNpgsql(connectionString));
 
+
+
 // Build the application
 var app = builder.Build();
+
+// API v1
+app.MapGroup("/api/v1/identities").MapIdentityEndpoints();
 
 await app.RunAsync();

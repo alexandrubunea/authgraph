@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using AuthGraph.Infrastructure;
+using AuthGraph.Infrastructure.Interceptors;
 using AuthGraph.Endpoints.V1;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,7 +9,13 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("AuthGraph")
     ?? throw new InvalidOperationException("Connection string 'AuthGraph' not found.");
 
-builder.Services.AddDbContext<AuthGraphDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton<AuditableInterceptor>();
+
+builder.Services.AddDbContext<AuthGraphDbContext>((sp, options) =>
+{
+    options.UseNpgsql(connectionString)
+           .AddInterceptors(sp.GetRequiredService<AuditableInterceptor>());
+});
 
 
 

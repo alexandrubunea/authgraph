@@ -1,0 +1,66 @@
+name: authgraph
+
+services:
+  db:
+    image: postgres:19.0
+    user: "999:999"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: authgraph
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    tmpfs:
+      - /var/run/postgresql:rw,noexec,nosuid,size=64m
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d authgraph"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  migrator:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /src
+    volumes:
+      - .:/src
+      - nuget_cache:/root/.nuget/packages
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__AuthGraph: "Host=db;Port=5432;Database=authgraph;Username=postgres;Password=postgres"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    command: >
+      sh -c "rm -rf /tmp/build /tmp/ef &&
+      mkdir /tmp/build &&
+      cp -r /src/. /tmp/build &&
+      cd /tmp/build &&
+      rm -rf bin obj &&
+      dotnet restore authgraph.csproj &&
+      dotnet tool install dotnet-ef --tool-path /tmp/ef --version '10.*' &&
+      /tmp/ef/dotnet-ef database update --project authgraph.csproj"
+    restart: "no"
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__AuthGraph: "Host=db;Port=5432;Database=authgraph;Username=postgres;Password=postgres"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+
+volumes:
+  db_data:
+  nuget_cache:

@@ -1,0 +1,162 @@
+classDiagram
+    class GroupStatus {
+        <<enumeration>>
+        Active
+        Disabled
+        Deleted
+    }
+
+    class PolicyEffect {
+        <<enumeration>>
+        Allow
+        Deny
+    }
+
+    class ResourceType {
+        <<enumeration>>
+        Undefined
+        Service
+        Document
+        Directory
+        Project
+    }
+
+    class IAuditableEntity {
+        <<interface>>
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class ISoftDeletable {
+        <<interface>>
+        +DateTimeOffset? DeletedAt
+    }
+
+    class Identity {
+        +Guid Id
+        +String ExternalId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
+    }
+
+    class Resource {
+        +Guid Id
+        +Guid? OwnerIdentityId
+        +String FriendlyId
+        +String Name
+        +ResourceType ResourceType
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
+    }
+
+    class Group {
+        +Guid Id
+        +String Name
+        +GroupStatus Status
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
+    }
+
+    class GroupEdge {
+        +Guid ChildGroupId
+        +Guid ParentGroupId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class GroupMembership {
+        +Guid IdentityId
+        +Guid GroupId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class Action {
+        +Guid Id
+        +String Name
+        +String Description
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class Permission {
+        +Guid Id
+        +Guid ResourceId
+        +Guid ActionId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class Role {
+        +Guid Id
+        +String Name
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +DateTimeOffset? DeletedAt
+    }
+
+    class RolePermission {
+        +Guid RoleId
+        +Guid PermissionId
+        +PolicyEffect Effect
+        +String? ResourceScope
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class RoleAssignment {
+        +Guid Id
+        +Guid GroupId
+        +Guid RoleId
+        +String ResourceScope
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+    }
+
+    class GraphSnapshot {
+        +long Version
+        +DateTimeOffset LoadedAt
+    }
+
+    class AccessDecision {
+        +bool Allowed
+        +long GraphVersion
+        +String? MatchedRule
+        +String? DenyReason
+        +List~String~ Explanation
+    }
+
+    IAuditableEntity <|.. Identity
+    IAuditableEntity <|.. Resource
+    IAuditableEntity <|.. Group
+    IAuditableEntity <|.. GroupEdge
+    IAuditableEntity <|.. GroupMembership
+    IAuditableEntity <|.. Action
+    IAuditableEntity <|.. Permission
+    IAuditableEntity <|.. Role
+    IAuditableEntity <|.. RolePermission
+    IAuditableEntity <|.. RoleAssignment
+
+    ISoftDeletable <|.. Identity
+    ISoftDeletable <|.. Resource
+    ISoftDeletable <|.. Group
+    ISoftDeletable <|.. Role
+
+    Group --> GroupStatus
+    Resource --> ResourceType
+    RolePermission --> PolicyEffect
+    Identity "1" --> "*" GroupMembership
+    Group "1" --> "*" GroupMembership
+    Identity "0..1" --> "*" Resource : owns
+    Group "1" --> "*" GroupEdge : child
+    Group "1" --> "*" GroupEdge : parent
+    Group "1" --> "*" RoleAssignment
+    Role "1" --> "*" RoleAssignment
+    Role "1" --> "*" RolePermission
+    Permission "1" --> "*" RolePermission
+    Resource "1" --> "*" Permission
+    Action "1" --> "*" Permission
+    GraphSnapshot ..> AccessDecision : evaluated at version

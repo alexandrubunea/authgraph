@@ -11,6 +11,32 @@ public static class GroupEndpoints
 {
     public static RouteGroupBuilder MapGroupEndpoints(this RouteGroupBuilder app)
     {
+        // UPDATE GROUP NAME BY ID
+        app.MapPatch("/{id:guid}", async (Guid id, UpdateGroupRequest request, AuthGraphDbContext dbContext, CancellationToken ct) =>
+        {
+            var normalizedName = request.Name?.Trim();
+            if (string.IsNullOrWhiteSpace(normalizedName))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    [nameof(request.Name)] = ["Group name cannot be empty."]
+                });
+            }
+
+            var group = await dbContext.Groups
+                .FirstOrDefaultAsync(x => x.Id == id, ct);
+
+            if (group is null)
+                return Results.NotFound();
+            
+            if (group.Name == normalizedName)
+                return Results.NoContent();
+
+            group.Name = normalizedName;
+            await dbContext.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+        
         // DELETE GROUP BY ID
         app.MapDelete("/{id:guid}", async (Guid id, AuthGraphDbContext dbContext, CancellationToken ct) =>
         {
@@ -84,3 +110,4 @@ public static class GroupEndpoints
 }
 
 public sealed record CreateGroupRequest(string Name);
+public sealed record UpdateGroupRequest(string Name);

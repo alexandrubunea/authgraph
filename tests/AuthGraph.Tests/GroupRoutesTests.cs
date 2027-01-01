@@ -54,6 +54,43 @@ public class GroupRoutesTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_trims_name_and_persists_it()
+    {
+        var createdResponse = await client.PostAsJsonAsync(BasePath, new { Name = "engineering" });
+        var created = Assert.IsType<Group>(await createdResponse.Content.ReadFromJsonAsync<Group>());
+
+        var response = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = "  platform  " });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var updated = await client.GetFromJsonAsync<Group>($"{BasePath}/{created.Id}");
+        Assert.NotNull(updated);
+        Assert.Equal(created.Id, updated.Id);
+        Assert.Equal("platform", updated.Name);
+
+        var unchangedResponse = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = " platform " });
+        Assert.Equal(HttpStatusCode.NoContent, unchangedResponse.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Update_rejects_empty_names_without_changing_group(string? name)
+    {
+        var createdResponse = await client.PostAsJsonAsync(BasePath, new { Name = "engineering" });
+        var created = Assert.IsType<Group>(await createdResponse.Content.ReadFromJsonAsync<Group>());
+
+        var response = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = name });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.Equal(["Group name cannot be empty."], problem.Errors["Name"]);
+        var group = await client.GetFromJsonAsync<Group>($"{BasePath}/{created.Id}");
+        Assert.Equal("engineering", group?.Name);
+    }
+
+    [Fact]
     public async Task List_returns_groups_in_creation_order_and_excludes_deleted_groups()
     {
         var older = new Group { Name = "older", CreatedAt = DateTimeOffset.UtcNow.AddDays(-1) };
@@ -80,6 +117,8 @@ public class GroupRoutesTests : IDisposable
     {
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{BasePath}/{lookup}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{lookup}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PatchAsJsonAsync($"{BasePath}/{lookup}", new { Name = "platform" })).StatusCode);
     }
 
     [Fact]
@@ -91,6 +130,8 @@ public class GroupRoutesTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{BasePath}/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{BasePath}/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{created.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = "platform" })).StatusCode);
 
         var groups = await client.GetFromJsonAsync<Group[]>(BasePath);
         Assert.NotNull(groups);
@@ -102,6 +143,7 @@ public class GroupRoutesTests : IDisposable
             var stored = await db.Groups.IgnoreQueryFilters().SingleAsync();
             Assert.Equal(GroupStatus.Deleted, stored.Status);
             Assert.NotNull(stored.DeletedAt);
+            Assert.Equal("engineering", stored.Name);
         }
     }
 

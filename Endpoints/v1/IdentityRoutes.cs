@@ -10,6 +10,16 @@ public static class IdentityEndpoints
 {
     public static RouteGroupBuilder MapIdentityEndpoints(this RouteGroupBuilder app)
     {
+        // LIST IDENTITY USING GUID OR EXTERNALID
+        app.MapGet("/{lookup}", async (string lookup, AuthGraphDbContext dbContext, CancellationToken ct = default) =>
+        {
+            Identity? identity = await FindIdentityAsync(lookup, dbContext, ct);
+
+            return identity is null
+                ? Results.NotFound()
+                : Results.Ok(identity);
+        });
+
         // LIST ALL IDENTITIES 
         app.MapGet("/", async (AuthGraphDbContext dbContext, CancellationToken ct = default) =>
         {
@@ -19,6 +29,20 @@ public static class IdentityEndpoints
                 .ToListAsync();
             
             return Results.Ok(identities);
+        });
+
+        // DELETE IDENTITY USING GUID OR EXTERNALID
+        app.MapDelete("/{lookup}", async (string lookup, AuthGraphDbContext dbContext, CancellationToken ct = default) =>
+        {
+            Identity? identity = await FindIdentityAsync(lookup, dbContext, ct);
+
+            if (identity is null)
+                return Results.NotFound();
+            
+            identity.DeletedAt = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(ct);
+
+            return Results.NoContent();
         });
 
         // CREATE IDENTITY ROUTE
@@ -55,6 +79,16 @@ public static class IdentityEndpoints
             return Results.Created($"/api/v1/identities/{newIdentity.Id}", newIdentity);
         });
         return app;
+    }
+    private static async Task<Identity?> FindIdentityAsync(string lookup, AuthGraphDbContext dbContext, CancellationToken ct)
+    {
+        if (Guid.TryParse(lookup, out Guid id))
+            return await dbContext.Identities.FirstOrDefaultAsync(x => x.Id == id, ct);
+        
+        if (!IdentityValidator.TryNormalizeExternalId(lookup, out string normalizedExternalId))
+            return null;
+
+        return await dbContext.Identities.FirstOrDefaultAsync(x => x.ExternalId == normalizedExternalId, ct);
     }
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }

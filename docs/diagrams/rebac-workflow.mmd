@@ -1,6 +1,0 @@
-flowchart TD
-    Req["Request: User, Action, Resource"] --> Eval["Traverse User -> Groups (BFS/DFS + visited)"]
-    Eval --> Roles["Collect Roles & Scopes (incl. parent groups)"]
-    Roles --> Match{"Matching Permission on Resource Scope?"}
-    Match -->|Yes| Allow["Allow + Explanation Path"]
-    Match -->|No| Deny["Deny (403) + Reason"]

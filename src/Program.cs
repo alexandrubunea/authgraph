@@ -20,3 +20,5 @@ app.MapGroup("/api/v1/identities").MapIdentityEndpoints();
 app.MapGroup("/api/v1/groups").MapGroupEndpoints();
 
 await app.RunAsync();
+
+public partial class Program { }

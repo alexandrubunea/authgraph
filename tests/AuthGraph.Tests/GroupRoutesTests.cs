@@ -54,6 +54,55 @@ public class GroupRoutesTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_status_accepts_case_insensitive_names_and_persists_changes()
+    {
+        var createdResponse = await client.PostAsJsonAsync(BasePath, new { Name = "engineering" });
+        var created = Assert.IsType<Group>(await createdResponse.Content.ReadFromJsonAsync<Group>());
+
+        var response = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = "dIsAbLeD" });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var updated = await client.GetFromJsonAsync<Group>($"{BasePath}/{created.Id}");
+        Assert.Equal(GroupStatus.Disabled, updated?.Status);
+
+        var unchangedResponse = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = "Disabled" });
+        Assert.Equal(HttpStatusCode.NoContent, unchangedResponse.StatusCode);
+
+        var reactivatedResponse = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = "Active" });
+        Assert.Equal(HttpStatusCode.NoContent, reactivatedResponse.StatusCode);
+        var reactivated = await client.GetFromJsonAsync<Group>($"{BasePath}/{created.Id}");
+        Assert.Equal(GroupStatus.Active, reactivated?.Status);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("unknown")]
+    [InlineData("Deleted")]
+    [InlineData("deleted")]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("2")]
+    [InlineData("99")]
+    [InlineData("-1")]
+    [InlineData(" 1 ")]
+    public async Task Update_status_rejects_invalid_and_deleted_values(string? status)
+    {
+        var createdResponse = await client.PostAsJsonAsync(BasePath, new { Name = "engineering" });
+        var created = Assert.IsType<Group>(await createdResponse.Content.ReadFromJsonAsync<Group>());
+
+        var response = await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = status });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.Equal(["Invalid group status."], problem.Errors["Status"]);
+        var group = await client.GetFromJsonAsync<Group>($"{BasePath}/{created.Id}");
+        Assert.Equal(GroupStatus.Active, group?.Status);
+    }
+
+    [Fact]
     public async Task Update_trims_name_and_persists_it()
     {
         var createdResponse = await client.PostAsJsonAsync(BasePath, new { Name = "engineering" });
@@ -119,6 +168,8 @@ public class GroupRoutesTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{lookup}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
             (await client.PatchAsJsonAsync($"{BasePath}/{lookup}", new { Name = "platform" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PatchAsJsonAsync($"{BasePath}/{lookup}/status", new { Status = "Disabled" })).StatusCode);
     }
 
     [Fact]
@@ -132,6 +183,8 @@ public class GroupRoutesTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
             (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = "platform" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = "Disabled" })).StatusCode);
 
         var groups = await client.GetFromJsonAsync<Group[]>(BasePath);
         Assert.NotNull(groups);

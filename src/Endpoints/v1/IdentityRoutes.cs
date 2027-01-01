@@ -71,7 +71,7 @@ public static class IdentityEndpoints
             {
                 await dbContext.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            catch (DbUpdateException ex) when (GeneralValidation.IsUniqueViolation(ex))
             {
                 return Results.Conflict();
             }
@@ -91,9 +91,6 @@ public static class IdentityEndpoints
 
         return await dbContext.Identities.FirstOrDefaultAsync(x => x.ExternalId == normalizedExternalId, ct);
     }
-    private static bool IsUniqueViolation(DbUpdateException ex) =>
-        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
-        || ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 }
 
 // DTOs

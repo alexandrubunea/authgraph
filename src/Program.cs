@@ -18,6 +18,7 @@ var app = builder.Build();
 // API v1
 app.MapGroup("/api/v1/identities").MapIdentityEndpoints();
 app.MapGroup("/api/v1/groups").MapGroupEndpoints();
+app.MapGroup("/api/v1/actions").MapActionRoutes();
 
 await app.RunAsync();
 

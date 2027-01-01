@@ -11,6 +11,31 @@ public static class GroupEndpoints
 {
     public static RouteGroupBuilder MapGroupEndpoints(this RouteGroupBuilder app)
     {
+        // UPDATE GROUP STATUS BY ID
+        app.MapPatch("/{id:guid}/status", async (Guid id, UpdateGroupStatusRequest request, AuthGraphDbContext dbContext, CancellationToken ct) =>
+        {
+            if (int.TryParse(request.Status, out _) || !Enum.TryParse<GroupStatus>(request.Status, true, out var status) || status == GroupStatus.Deleted)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    [nameof(request.Status)] = ["Invalid group status."]
+                });
+            }
+
+            var group = await dbContext.Groups
+                .FirstOrDefaultAsync(x => x.Id == id, ct);
+
+            if (group is null)
+                return Results.NotFound();
+
+            if (group.Status == status)
+                return Results.NoContent();
+
+            group.Status = status;
+            await dbContext.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
         // UPDATE GROUP NAME BY ID
         app.MapPatch("/{id:guid}", async (Guid id, UpdateGroupRequest request, AuthGraphDbContext dbContext, CancellationToken ct) =>
         {
@@ -109,5 +134,7 @@ public static class GroupEndpoints
     }
 }
 
+// DTOs
+public sealed record UpdateGroupStatusRequest(string Status);
 public sealed record CreateGroupRequest(string Name);
 public sealed record UpdateGroupRequest(string Name);

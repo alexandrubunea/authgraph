@@ -78,6 +78,7 @@ public static class IdentityEndpoints
             
             return Results.Created($"/api/v1/identities/{newIdentity.Id}", newIdentity);
         });
+        
         return app;
     }
     private static async Task<Identity?> FindIdentityAsync(string lookup, AuthGraphDbContext dbContext, CancellationToken ct)

@@ -36,6 +36,7 @@ public static class GroupEndpoints
             return Results.NoContent();
         });
 
+
         // UPDATE GROUP NAME BY ID
         app.MapPatch("/{id:guid}", async (Guid id, UpdateGroupRequest request, AuthGraphDbContext dbContext, CancellationToken ct) =>
         {
@@ -53,7 +54,7 @@ public static class GroupEndpoints
 
             if (group is null)
                 return Results.NotFound();
-            
+
             if (group.Name == normalizedName)
                 return Results.NoContent();
 
@@ -61,7 +62,8 @@ public static class GroupEndpoints
             await dbContext.SaveChangesAsync(ct);
             return Results.NoContent();
         });
-        
+
+
         // DELETE GROUP BY ID
         app.MapDelete("/{id:guid}", async (Guid id, AuthGraphDbContext dbContext, CancellationToken ct) =>
         {
@@ -71,22 +73,25 @@ public static class GroupEndpoints
             if (group is null)
                 return Results.NotFound();
 
-            group.DeletedAt = DateTime.UtcNow;
             group.Status = GroupStatus.Deleted;
+            dbContext.Groups.Remove(group);
 
             await dbContext.SaveChangesAsync(ct);
             return Results.NoContent();
         });
+
 
         // GET GROUP BY ID
         app.MapGet("/{id:guid}", async (Guid id, AuthGraphDbContext dbContext, CancellationToken ct) =>
         {
             var group = await dbContext.Groups
                 .AsNoTracking()
+
                 .FirstOrDefaultAsync(x => x.Id == id, ct);
 
             return group is not null ? Results.Ok(group) : Results.NotFound();
         });
+
 
         // CREATE GROUP
         app.MapPost("/", async (CreateGroupRequest request, AuthGraphDbContext dbContext, CancellationToken ct) =>
@@ -119,16 +124,19 @@ public static class GroupEndpoints
             return Results.Created($"/api/v1/groups/{newGroup.Id}", newGroup);
         });
 
+
         // LIST ALL GROUPS
         app.MapGet("/", async (AuthGraphDbContext dbContext, CancellationToken ct) =>
         {
             var groups = await dbContext.Groups
                 .AsNoTracking()
                 .OrderBy(x => x.CreatedAt)
+
                 .ToListAsync(ct);
 
             return Results.Ok(groups);
         });
+
 
         return app;
     }
@@ -136,5 +144,7 @@ public static class GroupEndpoints
 
 // DTOs
 public sealed record UpdateGroupStatusRequest(string Status);
+
 public sealed record CreateGroupRequest(string Name);
+
 public sealed record UpdateGroupRequest(string Name);

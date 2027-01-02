@@ -26,6 +26,13 @@ var app = builder.Build();
 app.MapGroup("/api/v1/identities").MapIdentityEndpoints();
 app.MapGroup("/api/v1/groups").MapGroupEndpoints();
 app.MapGroup("/api/v1/actions").MapActionRoutes();
+app.MapGroup("/api/v1/resources").MapResourceRoutes();
+app.MapGroup("/api/v1/roles").MapRoleRoutes();
+app.MapGroup("/api/v1/permissions").MapPermissionRoutes();
+app.MapGroup("/api/v1/group-edges").MapGroupEdgeRoutes();
+app.MapGroup("/api/v1/group-memberships").MapGroupMembershipRoutes();
+app.MapGroup("/api/v1/role-assignments").MapRoleAssignmentRoutes();
+app.MapGroup("/api/v1/role-permissions").MapRolePermissionRoutes();
 
 await app.RunAsync();
 

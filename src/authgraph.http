@@ -1,6 +1,304 @@
 @authgraph_HostAddress = http://localhost:5059
+@identityExternalId = alice@example.com
+@resourceFriendlyId = authgraph-documents-demo
+@resourceScope = documents
 
-GET {{authgraph_HostAddress}}/weatherforecast/
+### Create identity
+# @name createIdentity
+POST {{authgraph_HostAddress}}/api/v1/identities
+Content-Type: application/json
+
+{
+  "externalId": "{{identityExternalId}}"
+}
+
+### Get identity by ID
+GET {{authgraph_HostAddress}}/api/v1/identities/by-id/{{createIdentity.response.body.$.id}}
 Accept: application/json
 
-###
+### Get identity by external ID
+GET {{authgraph_HostAddress}}/api/v1/identities/by-external-id/{{identityExternalId}}
+Accept: application/json
+
+### Existing identity lookup by GUID
+GET {{authgraph_HostAddress}}/api/v1/identities/{{createIdentity.response.body.$.id}}
+Accept: application/json
+
+### List identities
+GET {{authgraph_HostAddress}}/api/v1/identities
+Accept: application/json
+
+### Create action
+# @name createAction
+POST {{authgraph_HostAddress}}/api/v1/actions
+Content-Type: application/json
+
+{
+  "name": "authgraph-demo-read",
+  "description": "Read demo documents"
+}
+
+### List actions
+GET {{authgraph_HostAddress}}/api/v1/actions
+Accept: application/json
+
+### Get action by ID
+GET {{authgraph_HostAddress}}/api/v1/actions/{{createAction.response.body.$.id}}
+Accept: application/json
+
+### Patch action
+PATCH {{authgraph_HostAddress}}/api/v1/actions/{{createAction.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "name": "authgraph-demo-read",
+  "description": "Read documents in the demo resource"
+}
+
+### Create resource
+# @name createResource
+POST {{authgraph_HostAddress}}/api/v1/resources
+Content-Type: application/json
+
+{
+  "friendlyId": "{{resourceFriendlyId}}",
+  "name": "AuthGraph demo documents",
+  "resourceType": 2,
+  "ownerIdentityId": "{{createIdentity.response.body.$.id}}"
+}
+
+### Get resource by ID
+GET {{authgraph_HostAddress}}/api/v1/resources/{{createResource.response.body.$.id}}
+Accept: application/json
+
+### Get resource by friendly ID
+GET {{authgraph_HostAddress}}/api/v1/resources/by-friendly-id/{{resourceFriendlyId}}
+Accept: application/json
+
+### Patch resource by ID
+PATCH {{authgraph_HostAddress}}/api/v1/resources/{{createResource.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "name": "AuthGraph demo documents (updated)"
+}
+
+### Patch resource by friendly ID
+PATCH {{authgraph_HostAddress}}/api/v1/resources/by-friendly-id/{{resourceFriendlyId}}
+Content-Type: application/json
+
+{
+  "resourceType": 4
+}
+
+### Create role
+# @name createRole
+POST {{authgraph_HostAddress}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "name": "authgraph-demo-reader"
+}
+
+### Get role by ID
+GET {{authgraph_HostAddress}}/api/v1/roles/{{createRole.response.body.$.id}}
+Accept: application/json
+
+### Get role by name
+GET {{authgraph_HostAddress}}/api/v1/roles/by-name/authgraph-demo-reader
+Accept: application/json
+
+### Create permission
+# @name createPermission
+POST {{authgraph_HostAddress}}/api/v1/permissions
+Content-Type: application/json
+
+{
+  "resourceId": "{{createResource.response.body.$.id}}",
+  "actionId": "{{createAction.response.body.$.id}}"
+}
+
+### Get permission by ID
+GET {{authgraph_HostAddress}}/api/v1/permissions/{{createPermission.response.body.$.id}}
+Accept: application/json
+
+### Get permission by composite key
+GET {{authgraph_HostAddress}}/api/v1/permissions/by-key?resourceId={{createResource.response.body.$.id}}&actionId={{createAction.response.body.$.id}}
+Accept: application/json
+
+### Create group
+# @name createGroup
+POST {{authgraph_HostAddress}}/api/v1/groups
+Content-Type: application/json
+
+{
+  "name": "authgraph-demo-readers"
+}
+
+### Create parent group
+# @name createParentGroup
+POST {{authgraph_HostAddress}}/api/v1/groups
+Content-Type: application/json
+
+{
+  "name": "authgraph-demo-parent"
+}
+
+### Get group by ID
+GET {{authgraph_HostAddress}}/api/v1/groups/{{createGroup.response.body.$.id}}
+Accept: application/json
+
+### List groups
+GET {{authgraph_HostAddress}}/api/v1/groups
+Accept: application/json
+
+### Patch group name
+PATCH {{authgraph_HostAddress}}/api/v1/groups/{{createGroup.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "name": "authgraph-demo-readers-updated"
+}
+
+### Patch group status
+PATCH {{authgraph_HostAddress}}/api/v1/groups/{{createGroup.response.body.$.id}}/status
+Content-Type: application/json
+
+{
+  "status": "Active"
+}
+
+### Create group edge
+# @name createGroupEdge
+POST {{authgraph_HostAddress}}/api/v1/group-edges
+Content-Type: application/json
+
+{
+  "childGroupId": "{{createGroup.response.body.$.id}}",
+  "parentGroupId": "{{createParentGroup.response.body.$.id}}"
+}
+
+### Get group edge by ID
+GET {{authgraph_HostAddress}}/api/v1/group-edges/{{createGroupEdge.response.body.$.id}}
+Accept: application/json
+
+### Get group edge by composite key
+GET {{authgraph_HostAddress}}/api/v1/group-edges/by-key?childGroupId={{createGroup.response.body.$.id}}&parentGroupId={{createParentGroup.response.body.$.id}}
+Accept: application/json
+
+### Create group membership
+# @name createGroupMembership
+POST {{authgraph_HostAddress}}/api/v1/group-memberships
+Content-Type: application/json
+
+{
+  "identityId": "{{createIdentity.response.body.$.id}}",
+  "groupId": "{{createGroup.response.body.$.id}}"
+}
+
+### Get group membership by ID
+GET {{authgraph_HostAddress}}/api/v1/group-memberships/{{createGroupMembership.response.body.$.id}}
+Accept: application/json
+
+### Get group membership by composite key
+GET {{authgraph_HostAddress}}/api/v1/group-memberships/by-key?identityId={{createIdentity.response.body.$.id}}&groupId={{createGroup.response.body.$.id}}
+Accept: application/json
+
+### Create role assignment
+# @name createRoleAssignment
+POST {{authgraph_HostAddress}}/api/v1/role-assignments
+Content-Type: application/json
+
+{
+  "groupId": "{{createGroup.response.body.$.id}}",
+  "roleId": "{{createRole.response.body.$.id}}",
+  "resourceScope": "{{resourceScope}}"
+}
+
+### Get role assignment by ID
+GET {{authgraph_HostAddress}}/api/v1/role-assignments/{{createRoleAssignment.response.body.$.id}}
+Accept: application/json
+
+### Get role assignment by composite key
+GET {{authgraph_HostAddress}}/api/v1/role-assignments/by-key?groupId={{createGroup.response.body.$.id}}&roleId={{createRole.response.body.$.id}}&resourceScope={{resourceScope}}
+Accept: application/json
+
+### Create role permission
+# @name createRolePermission
+POST {{authgraph_HostAddress}}/api/v1/role-permissions
+Content-Type: application/json
+
+{
+  "roleId": "{{createRole.response.body.$.id}}",
+  "permissionId": "{{createPermission.response.body.$.id}}",
+  "effect": 0,
+  "resourceScope": "{{resourceScope}}"
+}
+
+### Get role permission by ID
+GET {{authgraph_HostAddress}}/api/v1/role-permissions/{{createRolePermission.response.body.$.id}}
+Accept: application/json
+
+### Patch role permission by ID
+PATCH {{authgraph_HostAddress}}/api/v1/role-permissions/{{createRolePermission.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "effect": 1
+}
+
+### Get role permission by composite key
+GET {{authgraph_HostAddress}}/api/v1/role-permissions/by-key?roleId={{createRole.response.body.$.id}}&permissionId={{createPermission.response.body.$.id}}&resourceScope={{resourceScope}}
+Accept: application/json
+
+### Patch role permission by composite key
+PATCH {{authgraph_HostAddress}}/api/v1/role-permissions/by-key?roleId={{createRole.response.body.$.id}}&permissionId={{createPermission.response.body.$.id}}&resourceScope={{resourceScope}}
+Content-Type: application/json
+
+{
+  "effect": 0
+}
+
+### Delete action (Conflict while permission still references it)
+DELETE {{authgraph_HostAddress}}/api/v1/actions/{{createAction.response.body.$.id}}
+Accept: application/json
+
+### Delete role permission
+DELETE {{authgraph_HostAddress}}/api/v1/role-permissions/{{createRolePermission.response.body.$.id}}
+Accept: application/json
+
+### Delete permission (cascades its role permissions)
+DELETE {{authgraph_HostAddress}}/api/v1/permissions/{{createPermission.response.body.$.id}}
+Accept: application/json
+
+### Delete role assignment (soft delete)
+DELETE {{authgraph_HostAddress}}/api/v1/role-assignments/{{createRoleAssignment.response.body.$.id}}
+Accept: application/json
+
+### Delete group membership
+DELETE {{authgraph_HostAddress}}/api/v1/group-memberships/{{createGroupMembership.response.body.$.id}}
+Accept: application/json
+
+### Delete group edge
+DELETE {{authgraph_HostAddress}}/api/v1/group-edges/{{createGroupEdge.response.body.$.id}}
+Accept: application/json
+
+### Delete role (soft delete)
+DELETE {{authgraph_HostAddress}}/api/v1/roles/{{createRole.response.body.$.id}}
+Accept: application/json
+
+### Delete resource (soft delete)
+DELETE {{authgraph_HostAddress}}/api/v1/resources/{{createResource.response.body.$.id}}
+Accept: application/json
+
+### Delete group (soft delete and mark status Deleted)
+DELETE {{authgraph_HostAddress}}/api/v1/groups/{{createGroup.response.body.$.id}}
+Accept: application/json
+
+### Delete identity by its legacy lookup
+DELETE {{authgraph_HostAddress}}/api/v1/identities/{{createIdentity.response.body.$.id}}
+Accept: application/json
+
+### Example not-found response
+GET {{authgraph_HostAddress}}/api/v1/actions/00000000-0000-0000-0000-000000000000
+Accept: application/json

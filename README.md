@@ -14,7 +14,12 @@ Start the application and its PostgreSQL database with Docker Compose:
 docker compose -f src/docker-compose.yaml up --build
 ```
 
-Run the identity API and validator tests:
+Endpoint mappings are grouped by model in `src/Endpoints/v1/<Model>Routes.cs`,
+with one route-group registration per model in `src/Program.cs`.
+HTTP tests are grouped in `tests/AuthGraph.Tests/<Model>RoutesTests.cs`;
+their existing test classes and isolated database fixtures are retained.
+
+Run the API and validator tests:
 
 ```sh
 dotnet test tests/AuthGraph.Tests/AuthGraph.Tests.csproj

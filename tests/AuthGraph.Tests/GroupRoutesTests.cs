@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using AuthGraph.Enums;
 using AuthGraph.Infrastructure;
+using AuthGraph.Infrastructure.Interceptors;
 using AuthGraph.Models;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -175,21 +176,20 @@ public class GroupRoutesTests : IDisposable
     [Fact]
     public async Task Delete_soft_deletes_group_and_hides_it_from_reads()
     {
+        using var factory = new GroupApplication(enableAudit: true);
+        using var client = factory.CreateClient();
         var createdResponse = await client.PostAsJsonAsync(BasePath, new { Name = "engineering" });
         var created = Assert.IsType<Group>(await createdResponse.Content.ReadFromJsonAsync<Group>());
-
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{BasePath}/{created.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{BasePath}/{created.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = "platform" })).StatusCode);
+            (await client.GetAsync($"{BasePath}/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = "Disabled" })).StatusCode);
-
+            (await client.DeleteAsync($"{BasePath}/{created.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}", new { Name = "platform" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PatchAsJsonAsync($"{BasePath}/{created.Id}/status", new { Status = "Disabled" })).StatusCode);
         var groups = await client.GetFromJsonAsync<Group[]>(BasePath);
         Assert.NotNull(groups);
         Assert.Empty(groups);
-
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AuthGraphDbContext>();
@@ -206,10 +206,9 @@ public class GroupRoutesTests : IDisposable
         factory.Dispose();
     }
 
-    private sealed class GroupApplication : WebApplicationFactory<Program>
+    private sealed class GroupApplication(bool enableAudit = false) : WebApplicationFactory<Program>
     {
         private readonly string databaseName = Guid.NewGuid().ToString();
-
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("ConnectionStrings:AuthGraph", "Host=localhost;Database=unused;Username=unused;Password=unused");
@@ -217,8 +216,131 @@ public class GroupRoutesTests : IDisposable
             {
                 services.RemoveAll<DbContextOptions<AuthGraphDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<AuthGraphDbContext>>();
-                services.AddDbContext<AuthGraphDbContext>(options =>
-                    options.UseInMemoryDatabase(databaseName));
+                services.AddDbContext<AuthGraphDbContext>((provider, options) =>
+                {
+                    options.UseInMemoryDatabase(databaseName);
+                    if (enableAudit)
+                        options.AddInterceptors(provider.GetRequiredService<AuditableInterceptor>());
+                });
+            });
+        }
+    }
+}
+
+public sealed class DeleteGroupTests : IDisposable
+{
+    private const string BasePath = "/api/v1/groups";
+    private readonly GroupApplication factory = new();
+    private readonly HttpClient client;
+    public DeleteGroupTests()
+    {
+        client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Delete_persists_soft_deletion_and_leaves_dependents_unchanged()
+    {
+        var group = new Group
+        {
+            Name = "deleted",
+            Status = GroupStatus.Disabled
+        };
+        var survivor = new Group
+        {
+            Name = "survivor"
+        };
+        var identity = new Identity
+        {
+            ExternalId = "identity"
+        };
+        var role = new Role
+        {
+            Name = "role"
+        };
+        var membership = new GroupMembership
+        {
+            GroupId = group.Id,
+            IdentityId = identity.Id
+        };
+        var edge = new GroupEdge
+        {
+            ChildGroupId = group.Id,
+            ParentGroupId = survivor.Id
+        };
+        var assignment = new RoleAssignment
+        {
+            GroupId = group.Id,
+            RoleId = role.Id,
+            ResourceScope = "scope"
+        };
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AuthGraphDbContext>();
+            db.AddRange(group, survivor, identity, role, membership, edge, assignment);
+            await db.SaveChangesAsync();
+        }
+
+        var createdAt = group.CreatedAt;
+        var assignmentUpdatedAt = assignment.UpdatedAt;
+        var edgeUpdatedAt = edge.UpdatedAt;
+        var beforeDelete = DateTimeOffset.UtcNow;
+        var response = await client.DeleteAsync($"{BasePath}/{group.Id}");
+        var afterDelete = DateTimeOffset.UtcNow;
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{BasePath}/{group.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{group.Id}")).StatusCode);
+        var groups = await client.GetFromJsonAsync<Group[]>(BasePath);
+        Assert.NotNull(groups);
+        Assert.Equal(survivor.Id, Assert.Single(groups).Id);
+        using var verificationScope = factory.Services.CreateScope();
+        var verificationDb = verificationScope.ServiceProvider.GetRequiredService<AuthGraphDbContext>();
+        Assert.False(await verificationDb.Groups.AnyAsync(x => x.Id == group.Id));
+        var stored = await verificationDb.Groups.IgnoreQueryFilters().SingleAsync(x => x.Id == group.Id);
+        Assert.Equal("deleted", stored.Name);
+        Assert.Equal(GroupStatus.Deleted, stored.Status);
+        Assert.Equal(createdAt, stored.CreatedAt);
+        Assert.NotNull(stored.DeletedAt);
+        Assert.InRange(stored.DeletedAt.Value, beforeDelete, afterDelete);
+        Assert.Equal(stored.DeletedAt, stored.UpdatedAt);
+        var storedMembership = await verificationDb.GroupMemberships.SingleAsync(x => x.Id == membership.Id);
+        Assert.Equal(group.Id, storedMembership.GroupId);
+        Assert.Equal(identity.Id, storedMembership.IdentityId);
+        Assert.Equal(membership.CreatedAt, storedMembership.CreatedAt);
+        var storedEdge = await verificationDb.GroupEdges.SingleAsync(x => x.Id == edge.Id);
+        Assert.Equal(group.Id, storedEdge.ChildGroupId);
+        Assert.Equal(survivor.Id, storedEdge.ParentGroupId);
+        Assert.Equal(edgeUpdatedAt, storedEdge.UpdatedAt);
+        var storedAssignment = await verificationDb.RoleAssignments.SingleAsync(x => x.Id == assignment.Id);
+        Assert.Equal(group.Id, storedAssignment.GroupId);
+        Assert.Equal(role.Id, storedAssignment.RoleId);
+        Assert.Equal("scope", storedAssignment.ResourceScope);
+        Assert.Null(storedAssignment.DeletedAt);
+        Assert.Equal(assignmentUpdatedAt, storedAssignment.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Delete_missing_group_returns_not_found()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"{BasePath}/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    public void Dispose()
+    {
+        client.Dispose();
+        factory.Dispose();
+    }
+
+    private sealed class GroupApplication : WebApplicationFactory<Program>
+    {
+        private readonly string databaseName = Guid.NewGuid().ToString();
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseSetting("ConnectionStrings:AuthGraph", "Host=localhost;Database=unused;Username=unused;Password=unused");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<AuthGraphDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<AuthGraphDbContext>>();
+                services.AddDbContext<AuthGraphDbContext>((provider, options) => options.UseInMemoryDatabase(databaseName).AddInterceptors(provider.GetRequiredService<AuditableInterceptor>()));
             });
         }
     }
